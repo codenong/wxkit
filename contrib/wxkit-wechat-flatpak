@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${WXKIT_SESSION_TOKEN:?wxkit did not provide WXKIT_SESSION_TOKEN}"
+
+FLATPAK_BIN="$(command -v flatpak)"
+exec "$FLATPAK_BIN" run \
+    --env="WXKIT_SESSION_TOKEN=${WXKIT_SESSION_TOKEN}" \
+    com.tencent.WeChat

@@ -218,7 +218,17 @@ fn process_has_session_token(pid: u32, token: &str) -> bool {
         .any(|entry| entry == expected.as_bytes())
 }
 
-fn session_members(token: &str, process_group: u32, install_root: &Path) -> Vec<ProcessIdentity> {
+fn is_wechat_executable(path: &Path) -> bool {
+    matches!(
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("wechat" | "wechatappex.bin")
+    )
+}
+
+fn session_members(token: &str, process_group: u32) -> Vec<ProcessIdentity> {
     let Ok(entries) = fs::read_dir("/proc") else {
         return Vec::new();
     };
@@ -233,7 +243,7 @@ fn session_members(token: &str, process_group: u32, install_root: &Path) -> Vec<
         .filter(|pid| process_belongs_to_current_user(*pid))
         .filter_map(process_identity)
         .filter(|identity| {
-            identity.executable.starts_with(install_root)
+            is_wechat_executable(&identity.executable)
                 && (process_has_session_token(identity.pid, token)
                     || identity.process_group == process_group)
         })
@@ -255,14 +265,13 @@ struct LaunchedWechat {
     child: Child,
     session_token: String,
     process_group: u32,
-    install_root: PathBuf,
     tracked: HashMap<u32, ProcessIdentity>,
     cleaned: bool,
 }
 
 impl LaunchedWechat {
     fn refresh(&mut self) -> Vec<ProcessIdentity> {
-        let members = session_members(&self.session_token, self.process_group, &self.install_root);
+        let members = session_members(&self.session_token, self.process_group);
         for identity in &members {
             self.tracked.insert(identity.pid, identity.clone());
         }
@@ -420,10 +429,6 @@ pub fn capture_keys(
 
     let canonical_bin = fs::canonicalize(opts.wechat_bin)
         .with_context(|| format!("解析 Linux 微信程序路径失败：{}", opts.wechat_bin.display()))?;
-    let install_root = canonical_bin
-        .parent()
-        .ok_or_else(|| anyhow!("无法确定 Linux 微信安装目录：{}", canonical_bin.display()))?
-        .to_path_buf();
     let session_token = new_session_token();
     let child = Command::new(&canonical_bin)
         .env(SESSION_TOKEN_ENV, &session_token)
@@ -438,7 +443,6 @@ pub fn capture_keys(
         child,
         session_token,
         process_group: root_pid,
-        install_root,
         tracked: HashMap::new(),
         cleaned: false,
     };
