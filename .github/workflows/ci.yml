@@ -1,4 +1,3 @@
-```yaml
 name: CI
 
 on:
@@ -44,4 +43,3 @@ jobs:
           path: dist/wxkit-linux-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 30
-```
