@@ -1,29 +1,47 @@
+```yaml
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        # os: [macos-latest, ubuntu-latest, windows-latest]
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
+
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --locked
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      - name: Package binary
+        run: |
+          mkdir -p dist
+          tar -czf dist/wxkit-linux-x86_64.tar.gz \
+            -C target/release wxkit
+
+      - name: Upload Linux binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: wxkit-linux-x86_64
+          path: dist/wxkit-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+```
