@@ -4,6 +4,11 @@ use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=tools/key-dumper/key_dumper.c");
+    println!("cargo:rerun-if-changed=.git/HEAD");
+    println!("cargo:rerun-if-changed=.git/refs");
+    println!("cargo:rerun-if-changed=.git/packed-refs");
+    println!("cargo:rerun-if-changed=src");
+    println!("cargo:rustc-env=WXKIT_GIT_INFO={}", git_info());
 
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
@@ -69,4 +74,28 @@ fn main() {
         "cargo:rustc-env=WXKIT_KEY_DUMPER_DYLIB_PATH={}",
         out.display()
     );
+}
+
+/// 编译期抓取 git 版本信息（短哈希、脏标记、提交日期），
+/// 供 `--version` 输出区分每次 CI 构建；无 .git 时回退为 unknown。
+fn git_info() -> String {
+    let run_git = |args: &[&str]| -> Option<String> {
+        let out = Command::new("git").args(args).output().ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    };
+
+    let Some(hash) = run_git(&["rev-parse", "--short=8", "HEAD"]).filter(|s| !s.is_empty()) else {
+        return "git unknown".to_string();
+    };
+    let dirty = match run_git(&["status", "--porcelain"]) {
+        Some(out) if !out.is_empty() => "-dirty",
+        _ => "",
+    };
+    match run_git(&["log", "-1", "--date=short", "--format=%cd"]).filter(|s| !s.is_empty()) {
+        Some(date) => format!("git {hash}{dirty}, {date}"),
+        None => format!("git {hash}{dirty}"),
+    }
 }

@@ -5,6 +5,12 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（0.x 阶段：新增能力升 minor，修复升 patch）。
 
+## [Unreleased]
+
+### Added
+
+- `--version` / `-V` 编译期自动附带 git 信息（短哈希、脏标记、提交日期），CI 构建产物可区分来源，例如 `wxkit 0.9.0 (git 74e9804, 2026-12-15)`。无 `.git` 元数据（如 registry 源码包构建）时回退为 `unknown`。
+
 ## [0.9.0] - 2026-12-14
 
 ### Added

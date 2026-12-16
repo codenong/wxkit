@@ -27,7 +27,15 @@ use std::{
 };
 
 #[derive(Parser)]
-#[command(version, about = "微信多账号数据库离线工具")]
+#[command(
+    version = concat!(
+        env!("CARGO_PKG_VERSION"),
+        " (",
+        env!("WXKIT_GIT_INFO"),
+        ")"
+    ),
+    about = "微信多账号数据库离线工具"
+)]
 pub struct Cli {
     #[arg(skip)]
     response: Option<std::cell::OnceCell<Vec<u8>>>,
